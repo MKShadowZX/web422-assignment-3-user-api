@@ -78,7 +78,7 @@ app.get("/api/user/favourites",
     }
 );
 
-// Add a favourite for the logged-in user
+// Add a favourite
 app.put("/api/user/favourites/:id",
     passport.authenticate("jwt", { session: false }),
     (req, res) => {
@@ -92,7 +92,7 @@ app.put("/api/user/favourites/:id",
     }
 );
 
-// Remove a favourite for the logged-in user
+// Remove a favourite
 app.delete("/api/user/favourites/:id",
     passport.authenticate("jwt", { session: false }),
     (req, res) => {
@@ -106,14 +106,30 @@ app.delete("/api/user/favourites/:id",
     }
 );
 
-// Connect to MongoDB and start the API
-userService.connect()
-    .then(() => {
+// Connect to MongoDB before handling requests
+let dbReady = userService.connect();
+
+// Vercel serverless function export
+app.use(async (req, res, next) => {
+    try {
+        await dbReady;
+        next();
+    } catch (err) {
+        console.error("Unable to connect to MongoDB:", err);
+        res.status(500).json({ error: "Database connection failed" });
+    }
+});
+
+module.exports = app;
+
+// Local development
+if (require.main === module) {
+    dbReady.then(() => {
         app.listen(HTTP_PORT, () => {
             console.log("API listening on: " + HTTP_PORT);
         });
-    })
-    .catch((err) => {
+    }).catch((err) => {
         console.log("unable to start the server: " + err);
-        process.exit();
+        process.exit(1);
     });
+}
